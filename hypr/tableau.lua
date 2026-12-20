@@ -261,7 +261,19 @@ local function sync(list, windows, focused_id)
   end
 end
 
+-- What a workspace is known by here. Hyprland 0.57 gives an id only to numbered
+-- workspaces; a named or special one goes by its name. nil once it is gone.
+local function ws_key(ws)
+  if not ws then return nil end
+  local id = ws.id
+  if type(id) == "number" then return id end
+  local name = ws.addressable_name or ws.name
+  if type(name) == "string" and name ~= "" then return name end
+  return nil
+end
+
 local function slots_for(ws_id)
+  if ws_id == nil then return {} end
   slots[ws_id] = slots[ws_id] or {}
   return slots[ws_id]
 end
@@ -291,7 +303,7 @@ local function save_center()
     return
   end
   for id, adjust in pairs(center_adjust) do
-    file:write(id, " ", adjust, "\n")
+    if type(id) == "number" then file:write(id, " ", adjust, "\n") end
   end
   file:close()
 end
@@ -528,7 +540,7 @@ local function recalculate(ctx, horizon)
 
   local middle, side = nil, {}
   if #windows > 0 then
-    local list = slots_for(windows[1].workspace.id)
+    local list = slots_for(ws_key(windows[1].workspace))
     local active = hl.get_active_window()
     sync(list, windows, active and active.stable_id)
     middle = by_id[list[1]]
@@ -550,7 +562,7 @@ local function recalculate(ctx, horizon)
     return
   end
 
-  local ws_id = windows[1] and windows[1].workspace.id
+  local ws_id = windows[1] and ws_key(windows[1].workspace)
   if horizon then
     local rail_h = area.h * (1 - center_share(area, ws_id, true)) / 2
     local mid_h = area.h - 2 * rail_h
@@ -631,7 +643,7 @@ local function recalculate_surround(ctx)
   end
   local middle, side = nil, {}
   if #windows > 0 then
-    local list = slots_for(windows[1].workspace.id)
+    local list = slots_for(ws_key(windows[1].workspace))
     local active = hl.get_active_window()
     sync(list, windows, active and active.stable_id)
     middle = by_id[list[1]]
@@ -707,7 +719,7 @@ local function duo_recalculate(ctx, main_edge)
   end
   local ordered = {}
   if #windows > 0 then
-    local list = slots_for(windows[1].workspace.id)
+    local list = slots_for(ws_key(windows[1].workspace))
     local active = hl.get_active_window()
     sync(list, windows, active and active.stable_id)
     for _, id in ipairs(list) do
@@ -719,7 +731,7 @@ local function duo_recalculate(ctx, main_edge)
 
   local main = ordered[1]
   local side_count = #ordered - 1
-  local ws_id = windows[1] and windows[1].workspace.id
+  local ws_id = windows[1] and ws_key(windows[1].workspace)
   if main_edge == "center" then
     -- Triptych: the main window in the middle, the others stacked on its left and
     -- right in turn (first to the left), each side sharing its height evenly.
@@ -908,7 +920,7 @@ local function balance_layout(ctx)
     end
   end
   if #windows > 0 then
-    local list = slots_for(windows[1].workspace.id)
+    local list = slots_for(ws_key(windows[1].workspace))
     sync(list, windows, nil)
     for _, id in ipairs(list) do
       if by_id[id] then ordered[#ordered + 1] = by_id[id] end
@@ -921,7 +933,7 @@ local function balance_layout(ctx)
   -- Pick a screen-shaped grid. Per-window weights shift shared row and column
   -- sizes, so resizing one tile also redistributes space across its neighbours.
   local best_cols, best_rows = grid_shape(area, count, 1.55)
-  local ws_id = windows[1] and windows[1].workspace.id
+  local ws_id = windows[1] and ws_key(windows[1].workspace)
   if ws_id then balance_columns[ws_id] = best_cols end
   place_weighted_grid(ordered, area, best_cols, best_rows, 0, ws_id)
 end
@@ -944,7 +956,7 @@ local function ordered_targets(ctx)
     end
   end
   if #windows > 0 then
-    local list = slots_for(windows[1].workspace.id)
+    local list = slots_for(ws_key(windows[1].workspace))
     local active = hl.get_active_window()
     sync(list, windows, active and active.stable_id)
     for _, id in ipairs(list) do
@@ -959,7 +971,7 @@ local function linear_layout(ctx, horizontal)
   local ordered, windows = ordered_targets(ctx)
   local count = #ordered
   if count == 0 then return end
-  local ws_id = windows[1] and windows[1].workspace.id
+  local ws_id = windows[1] and ws_key(windows[1].workspace)
   local weights = linear_weights[ws_id] or {}
   local total = 0
   for _, target in ipairs(ordered) do
@@ -991,7 +1003,7 @@ local function spiral_layout(ctx)
   local ordered, windows = ordered_targets(ctx)
   local count = #ordered
   if count == 0 then return end
-  local ws_id = windows[1] and windows[1].workspace.id
+  local ws_id = windows[1] and ws_key(windows[1].workspace)
   local weights = spiral_weights[ws_id] or {}
   local rest = { x = area.x, y = area.y, w = area.w, h = area.h }
   for i, target in ipairs(ordered) do
@@ -1083,7 +1095,7 @@ local function gallery_layout(ctx, edge)
   local count = #ordered
   if count == 0 then return end
   if count == 1 then show_full(ordered[1]); ordered[1]:place(area); return end
-  local ws_id = windows[1] and windows[1].workspace.id
+  local ws_id = windows[1] and ws_key(windows[1].workspace)
   local horizontal = edge == "left" or edge == "right"
   local axis = horizontal and area or { w = area.h, h = area.w }
   local share = center_share(axis, ws_id, false)
@@ -1120,7 +1132,7 @@ local function spread_layout(ctx)
   local ordered, windows = ordered_targets(ctx)
   if #ordered == 0 then return end
   local cols, rows = grid_shape(ctx.area, #ordered, 1.55)
-  local ws_id = windows[1] and windows[1].workspace.id
+  local ws_id = windows[1] and ws_key(windows[1].workspace)
   if ws_id then balance_columns[ws_id] = cols end
   place_weighted_grid(ordered, ctx.area, cols, rows, cfg.gap, ws_id)
 end
@@ -1135,10 +1147,6 @@ register_layout("tableau-gallery-top", { recalculate = guarded(function(ctx) gal
 register_layout("tableau-spread", { recalculate = guarded(spread_layout), layout_msg = refresh_message("tableau-spread") })
 
 -- Helpers for the Stage and Horizon window-slot model.
-
-local function selector(ws)
-  return ws.id > 0 and tostring(ws.id) or ("name:" .. ws.name)
-end
 
 local function is_stage(ws)
   return ws and not ws.special and (ws.tiled_layout == LAYOUT
@@ -1167,8 +1175,11 @@ end
 
 local function tiled_windows(ws)
   local windows = {}
-  for _, w in ipairs(hl.get_workspace_windows(selector(ws))) do
-    if w.mapped and not w.floating then
+  -- Hyprland answers a workspace that is gone with every window: keep to this one
+  local key = ws_key(ws)
+  if key == nil then return windows end
+  for _, w in ipairs(hl.get_workspace_windows(ws)) do
+    if w.mapped and not w.floating and ws_key(w.workspace) == key then
       windows[#windows + 1] = w
     end
   end
@@ -1262,7 +1273,7 @@ sync_tile_tags = function()
 end
 
 local function update_thumbs(ws)
-  local list = slots[ws.id] or {}
+  local list = slots[ws_key(ws)] or {}
   for _, w in ipairs(tiled_windows(ws)) do
     set_thumb(w, list[1] ~= w.stable_id)
   end
@@ -1275,14 +1286,14 @@ local function sync_active_pointer_guard()
   if not ws then return end
   local windows = tiled_windows(ws)
   if is_duo(ws) then
-    local list = slots_for(ws.id)
+    local list = slots_for(ws_key(ws))
     local active = hl.get_active_window()
     sync(list, windows, active and active.stable_id)
     for _, window in ipairs(windows) do
       set_no_follow_mouse(window, list[1] ~= window.stable_id)
     end
   elseif is_stage(ws) then
-    local list = slots_for(ws.id)
+    local list = slots_for(ws_key(ws))
     local active = hl.get_active_window()
     sync(list, windows, active and active.stable_id)
     update_thumbs(ws)
@@ -1484,7 +1495,7 @@ local function super_down()
 end
 
 local function promote(ws, window)
-  local list = slots_for(ws.id)
+  local list = slots_for(ws_key(ws))
   if is_duo(ws) then sync(list, tiled_windows(ws), window.stable_id) end
   swap_and_flash(ws, list, window.stable_id)
   if is_duo(ws) then sync_active_pointer_guard() end
@@ -1499,7 +1510,7 @@ local function after_press(count)
   local w = hl.get_active_window()
   if not w or not w.stable_id or w.floating or not w.workspace or not w.at or not w.size then return end
   local ws = w.workspace
-  if not (is_stage(ws) or is_duo(ws)) or slots_for(ws.id)[1] == w.stable_id then return end
+  if not (is_stage(ws) or is_duo(ws)) or slots_for(ws_key(ws))[1] == w.stable_id then return end
   local ok, pos = pcall(hl.get_cursor_pos)
   if not ok or type(pos) ~= "table" or type(pos.x) ~= "number" or type(pos.y) ~= "number" then return end
   if pos.x < w.at.x or pos.y < w.at.y or pos.x >= w.at.x + w.size.x or pos.y >= w.at.y + w.size.y then return end
@@ -1571,7 +1582,7 @@ hl.on("window.active", guarded(function(window, reason)
   if not DELIBERATE[reason] or window.floating then
     return
   end
-  swap_and_flash(window.workspace, slots_for(window.workspace.id), window.stable_id)
+  swap_and_flash(window.workspace, slots_for(ws_key(window.workspace)), window.stable_id)
   relayout_soon()
 end))
 
@@ -1642,7 +1653,7 @@ function M.promote()
   local w = hl.get_active_window()
   local ws = tableau_focused()
   if w and ws and w.stable_id then
-    swap_and_flash(ws, slots_for(ws.id), w.stable_id)
+    swap_and_flash(ws, slots_for(ws_key(ws)), w.stable_id)
     follow_id = w.stable_id
     relayout_soon()
   end
@@ -1709,14 +1720,14 @@ function M.move(dir)
     local current = hl.get_active_window()
     if not current or not current.stable_id then return end
 
-    local list = slots_for(ws.id)
+    local list = slots_for(ws_key(ws))
     local windows = tiled_windows(ws)
     sync(list, windows, current.stable_id)
 
     if is_balance(ws) then
       local from = index_of(list, current.stable_id)
       local count = #list
-      local cols = balance_columns[ws.id] or count
+      local cols = balance_columns[ws_key(ws)] or count
       local to
       if dir == "l" then
         if from and (from - 1) % cols ~= 0 then to = from - 1 end
@@ -1801,7 +1812,7 @@ function M.tab(step)
       return
     end
 
-    local list = slots_for(ws.id)
+    local list = slots_for(ws_key(ws))
     local windows = tiled_windows(ws)
     local active = hl.get_active_window()
     sync(list, windows, active and active.stable_id)
@@ -1820,8 +1831,8 @@ function M.tab(step)
     else
       order = switch_order(n)
     end
-    if not switching or switching.ws ~= ws.id then
-      switching = { ws = ws.id, p = step > 0 and 0 or #order + 1 }
+    if not switching or switching.ws ~= ws_key(ws) then
+      switching = { ws = ws_key(ws), p = step > 0 and 0 or #order + 1 }
     end
     local p = switching.p + step
     if p > #order then
@@ -1861,11 +1872,11 @@ function M.tab_commit()
   local sw = switching
   switching = nil
   local ws = sw and tableau_focused()
-  if not ws or ws.id ~= sw.ws then
+  if not ws or ws_key(ws) ~= sw.ws then
     return
   end
   local w = hl.get_active_window()
-  local list = slots_for(ws.id)
+  local list = slots_for(ws_key(ws))
   if w and w.stable_id and list[1] ~= w.stable_id then
     swap_and_flash(ws, list, w.stable_id)
     relayout_soon()
@@ -1901,14 +1912,14 @@ function M.resize(grow, scale, px)
     local balance_ws = active and active.workspace
     if balance_ws and is_duo(balance_ws) and active.stable_id then
       local triptych = balance_ws.tiled_layout == "lua:tableau-triptych"
-      local share = duo_shares[balance_ws.id] or (triptych and cfg.middle or cfg.pane)
-      duo_shares[balance_ws.id] = math.max(0.30, math.min(0.82, share + amount))
+      local share = duo_shares[ws_key(balance_ws)] or (triptych and cfg.middle or cfg.pane)
+      duo_shares[ws_key(balance_ws)] = math.max(0.30, math.min(0.82, share + amount))
       hl.dispatch(hl.dsp.layout("refresh"))
       return
     end
     if balance_ws and is_balance(balance_ws) and active.stable_id then
-      local weights = balance_weights[balance_ws.id] or {}
-      balance_weights[balance_ws.id] = weights
+      local weights = balance_weights[ws_key(balance_ws)] or {}
+      balance_weights[ws_key(balance_ws)] = weights
       weights[active.stable_id] = resize_weight(weights, active.stable_id, amount)
       hl.dispatch(hl.dsp.layout("refresh"))
       return
@@ -1918,8 +1929,8 @@ function M.resize(grow, scale, px)
       local store = (layout == "lua:tableau-strip" or layout == "lua:tableau-column") and linear_weights
         or layout == "lua:tableau-spiral" and spiral_weights
       if store then
-        local weights = store[balance_ws.id] or {}
-        store[balance_ws.id] = weights
+        local weights = store[ws_key(balance_ws)] or {}
+        store[ws_key(balance_ws)] = weights
         weights[active.stable_id] = resize_weight(weights, active.stable_id, amount)
         hl.dispatch(hl.dsp.layout("refresh"))
         return
@@ -1940,12 +1951,12 @@ function M.resize(grow, scale, px)
     if ws.tiled_layout == HORIZON_LAYOUT then
       share = math.min(0.76, math.max(cfg.center_min, (height / width) / 2.1))
     else
-      share = center_share({ w = width, h = height }, ws.id, false)
+      share = center_share({ w = width, h = height }, ws_key(ws), false)
     end
-    local adjust = (center_adjust[ws.id] or 0) + amount
+    local adjust = (center_adjust[ws_key(ws)] or 0) + amount
     -- clamp so a held key past a limit doesn't pile up
     adjust = math.min(cfg.center_step_max - share, math.max(cfg.center_step_min - share, adjust))
-    center_adjust[ws.id] = adjust
+    center_adjust[ws_key(ws)] = adjust
     save_center()
     hl.dispatch(hl.dsp.layout("refresh"))
   end
