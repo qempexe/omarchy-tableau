@@ -4,6 +4,16 @@ All notable changes to Tableau. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.2] - 2026-12-20
+
+### Fixed
+
+- Works with Omarchy 4.6 and Hyprland 0.57, where only numbered workspaces have an id:
+  focusing a special workspace (the console, a scratchpad) no longer stops Tableau with an
+  error, a named workspace keeps its own window order and sizes, and a workspace that is
+  already gone is left alone instead of being taken for every window. Thanks to
+  [frostmute](https://github.com/frostmute) for spotting the console case (#1).
+
 ## [1.2.1] - 2026-11-11
 
 ### Removed
@@ -134,6 +144,7 @@ All notable changes to Tableau. The format follows
   set <layout> | status | refresh`.
 - A logo, light and dark, and an About tab.
 
+[1.2.2]: https://github.com/qempexe/omarchy-tableau/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/qempexe/omarchy-tableau/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/qempexe/omarchy-tableau/compare/v1.1.3...v1.2.0
 [1.1.3]: https://github.com/qempexe/omarchy-tableau/compare/v1.1.2...v1.1.3
